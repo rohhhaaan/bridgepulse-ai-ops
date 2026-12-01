@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>BridgePulse AIOps | Infrastructure Command Console</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { margin: 0; background: #0b0f17; color: #e2e8f0; padding: 24px; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 16px; margin-bottom: 24px; }
+    .title { font-size: 22px; font-weight: 700; color: #38bdf8; }
+    .subtitle { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+    .badge { background: #064e3b; color: #34d399; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 10px; padding: 18px; }
+    .card-label { font-size: 12px; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.05em; }
+    .card-val { font-size: 28px; font-weight: 700; margin: 8px 0 4px; color: #f8fafc; }
+    .card-sub { font-size: 12px; color: #64748b; }
+    .controls { display: flex; gap: 12px; margin-bottom: 24px; align-items: center; background: #111827; padding: 16px; border-radius: 10px; border: 1px solid #1f2937; }
+    button { background: #1d4ed8; color: white; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; }
+    button:hover { background: #2563eb; }
+    button.warn { background: #b45309; }
+    button.warn:hover { background: #d97706; }
+    button.crit { background: #b91c1c; }
+    button.crit:hover { background: #dc2626; }
+    table { width: 100%; border-collapse: collapse; background: #111827; border-radius: 10px; overflow: hidden; border: 1px solid #1f2937; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #1f2937; font-size: 13px; }
+    th { background: #1e293b; color: #94a3b8; font-weight: 600; }
+    .pill-ok { background: #064e3b; color: #34d399; padding: 3px 8px; border-radius: 4px; font-weight: 600; font-size: 11px; }
+    .pill-sev { background: #7f1d1d; color: #fca5a5; padding: 3px 8px; border-radius: 4px; font-weight: 600; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">BridgePulse AIOps — Single Pane of Glass</div>
+      <div class="subtitle" id="host-info">Connecting to host telemetry agent...</div>
+    </div>
+    <div class="badge">● AGENT ONLINE | AUTO-REMEDIATION ACTIVE</div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-label">CPU Utilization</div>
+      <div class="card-val" id="cpu-val">--%</div>
+      <div class="card-sub">Threshold: 90% Auto-Throttle</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Memory Utilization</div>
+      <div class="card-val" id="mem-val">--%</div>
+      <div class="card-sub" id="mem-sub">-- / -- GB</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Disk Storage Health</div>
+      <div class="card-val" id="disk-val">--%</div>
+      <div class="card-sub" id="disk-sub">-- GB Free</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Mean Time to Resolve (MTTR)</div>
+      <div class="card-val" id="mttr-val">0.00s</div>
+      <div class="card-sub" id="sla-sub">0 Auto-Resolved Incidents</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <span style="font-size: 13px; font-weight: 600; color: #cbd5e1;">Fault Injection & Runbook Test:</span>
+    <button class="crit" onclick="triggerFault('SERVICE_DOWN')">Simulate Service Crash (RB-101)</button>
+    <button class="warn" onclick="triggerFault('DISK_PRESSURE')">Simulate Disk Spike (RB-204)</button>
+    <button onclick="triggerFault('CPU_SPIKE')">Simulate CPU Saturation (RB-309)</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Incident ID</th>
+        <th>Timestamp</th>
+        <th>Severity</th>
+        <th>Detected Symptom & Root Cause</th>
+        <th>Automated Runbook Action</th>
+        <th>MTTR</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody id="incident-body"></tbody>
+  </table>
+
+  <script>
+    async function refreshTelemetry() {
+      const res = await fetch('/api/telemetry');
+      const data = await res.json();
+      document.getElementById('host-info').innerText =
+        `Host: ${data.host.hostname} | OS: ${data.host.os} (${data.host.architecture}) | Uptime: ${data.host.uptime_hours} hrs`;
+      document.getElementById('cpu-val').innerText = `${data.metrics.cpu_percent}%`;
+      document.getElementById('mem-val').innerText = `${data.metrics.memory_percent}%`;
+      document.getElementById('mem-sub').innerText = `${data.metrics.memory_used_gb} / ${data.metrics.memory_total_gb} GB`;
+      document.getElementById('disk-val').innerText = `${data.metrics.disk_percent}%`;
+      document.getElementById('disk-sub').innerText = `${data.metrics.disk_free_gb} GB Free`;
+      document.getElementById('mttr-val').innerText = `${data.sla.avg_mttr_seconds}s`;
+      document.getElementById('sla-sub').innerText = `${data.sla.auto_resolved} Resolved (${data.sla.automation_rate}% SLA)`;
+
+      const tbody = document.getElementById('incident-body');
+      tbody.innerHTML = data.incidents.map(inc => `
+        <tr>
+          <td><strong>${inc.incident_code}</strong></td>
+          <td>${inc.timestamp}</td>
+          <td><span class="pill-sev">${inc.severity}</span></td>
+          <td><strong>${inc.symptom}</strong><br><span style="color:#94a3b8">${inc.root_cause}</span></td>
+          <td>${inc.remediation_action}</td>
+          <td><strong>${inc.mttr_seconds}s</strong></td>
+          <td><span class="pill-ok">${inc.status}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    async function triggerFault(type) {
+      await fetch('/api/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ incident_type: type })
+      });
+      refreshTelemetry();
+    }
+
+    refreshTelemetry();
+    setInterval(refreshTelemetry, 3000);
+  </script>
+</body>
+</html>
